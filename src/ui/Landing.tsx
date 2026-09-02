@@ -3,10 +3,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import LandingButterfly from "./LandingButterfly";
 import LangToggle from "./LangToggle";
 import { useLocale } from "../i18n/context";
+import type { StoryRecord } from "../sim/history";
 
-interface Props { onBegin: () => void; }
+interface Props {
+  onBegin: () => void;
+  stories?: StoryRecord[];
+  onOpenStory?: (rec: StoryRecord) => void;
+}
 
-export default function Landing({ onBegin }: Props) {
+export default function Landing({ onBegin, stories = [], onOpenStory }: Props) {
   const { t } = useLocale();
   const [converge, setConverge] = useState(false);
 
@@ -59,6 +64,22 @@ export default function Landing({ onBegin }: Props) {
               >
                 {t.landing.begin}
               </motion.button>
+
+              {stories.length > 0 && onOpenStory && (
+                <motion.div className="gallery"
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.9, duration: 1 }}>
+                  <div className="gallery-label">{t.landing.past}</div>
+                  <div className="gallery-list">
+                    {stories.slice(0, 5).map((s) => (
+                      <button key={s.id} className="gallery-item" onClick={() => onOpenStory(s)}>
+                        <span className="gi-from">{s.input.text}</span>
+                        <span className="gi-arrow">→</span>
+                        <span className="gi-end">{s.endingTitle}</span>
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

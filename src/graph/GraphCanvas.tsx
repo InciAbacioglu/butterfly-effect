@@ -7,6 +7,7 @@ interface Props {
   selectedId: string | null;
   onSelectNode: (id: string | null) => void;
   onHoverNode?: (id: string | null) => void;
+  onFuturePick?: (picks: { title: string; weight: number; hue: number }[]) => void;
   flyToId: string | null;
   futures: FutureSample[] | null;
   focusTimeline: string | null;
@@ -31,6 +32,7 @@ export default function GraphCanvas(props: Props) {
     sceneRef.current = scene;
     scene.onSelect = props.onSelectNode;
     if (props.onHoverNode) scene.onHoverChange = props.onHoverNode;
+    if (props.onFuturePick) scene.onFuturePick = props.onFuturePick;
     props.sceneRef?.(scene);
     return () => {
       scene.dispose();
@@ -46,6 +48,9 @@ export default function GraphCanvas(props: Props) {
   useEffect(() => {
     if (sceneRef.current && props.onHoverNode) sceneRef.current.onHoverChange = props.onHoverNode;
   }, [props.onHoverNode]);
+  useEffect(() => {
+    if (sceneRef.current && props.onFuturePick) sceneRef.current.onFuturePick = props.onFuturePick;
+  }, [props.onFuturePick]);
 
   useEffect(() => { sceneRef.current?.setSim(props.sim); }, [props.sim]);
   useEffect(() => { sceneRef.current?.setSelected(props.selectedId); }, [props.selectedId]);

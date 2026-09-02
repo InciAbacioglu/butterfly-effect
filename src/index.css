@@ -127,6 +127,20 @@ button { font-family: inherit; cursor: pointer; }
 .lang-toggle .sep { opacity: 0.5; }
 .landing-lang { position: absolute; top: 22px; right: 24px; z-index: 4; }
 
+/* ---- landing gallery (past universes) ---- */
+.gallery { margin-top: 30px; width: min(440px, 88vw); }
+.gallery-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 12px; }
+.gallery-list { display: flex; flex-direction: column; gap: 6px; }
+.gallery-item {
+  display: flex; align-items: center; gap: 8px; text-align: left; width: 100%;
+  background: rgba(255,255,255,0.02); border: 1px solid var(--line); border-radius: 9px;
+  padding: 9px 12px; color: var(--ink-dim); transition: all 0.2s; font-family: var(--sans);
+}
+.gallery-item:hover { border-color: rgba(77,255,176,0.35); color: var(--ink); background: rgba(77,255,176,0.05); }
+.gi-from { font-size: 12.5px; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gi-arrow { color: var(--accent); font-family: var(--mono); flex: none; opacity: 0.7; }
+.gi-end { font-family: var(--serif); font-size: 13px; color: var(--ink); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ---- form ---- */
 .panel-card {
   width: min(560px, 92vw); background: var(--panel); border: 1px solid var(--line);
@@ -536,6 +550,22 @@ button { font-family: inherit; cursor: pointer; }
   background-clip: text; color: transparent;
 }
 .futures-info p { color: var(--ink-dim); font-size: 13px; line-height: 1.6; font-weight: 300; margin-top: 12px; }
+.futures-hint { color: var(--accent) !important; font-family: var(--mono); font-size: 11px !important; letter-spacing: 0.08em; }
+
+.future-picks {
+  position: absolute; right: 22px; top: 50%; transform: translateY(-50%); z-index: 7;
+  width: min(300px, 80vw); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 14px 16px; backdrop-filter: blur(16px); box-shadow: var(--shadow);
+}
+.fp-head { font-family: var(--mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 10px; }
+.fp-row { display: flex; align-items: center; gap: 9px; padding: 6px 0; border-top: 1px solid var(--line); }
+.fp-row:first-of-type { border-top: none; }
+.fp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; }
+.fp-title { flex: 1; font-size: 13px; color: var(--ink); line-height: 1.3; }
+.fp-weight { font-family: var(--mono); font-size: 10.5px; color: var(--ink-faint); }
+@media (max-width: 720px) {
+  .future-picks { right: 12px; left: 12px; width: auto; top: auto; bottom: 150px; transform: none; }
+}
 
 /* respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {

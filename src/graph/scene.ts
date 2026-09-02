@@ -11,7 +11,7 @@ interface VNode {
   seed: number;              // for organic drift
 }
 
-interface FieldPoint { x: number; y: number; r: number; hue: number; a: number; twk: number; }
+interface FieldPoint { x: number; y: number; r: number; hue: number; a: number; twk: number; title: string; weight: number; }
 interface Shock { x: number; y: number; life: number; maxLife: number; maxR: number; hue: number; }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; maxLife: number; size: number; hue: number; }
 
@@ -53,6 +53,7 @@ export class GraphScene {
 
   onSelect: (id: string | null) => void = () => {};
   onHoverChange: (id: string | null) => void = () => {};
+  onFuturePick: (picks: { title: string; weight: number; hue: number }[]) => void = () => {};
 
   hereLabel = "YOU ARE HERE";
   private canvas: HTMLCanvasElement;
@@ -228,6 +229,8 @@ export class GraphScene {
         hue: s.hue,
         a: 0.15 + s.weight * 0.7,
         twk: Math.random() * Math.PI * 2,
+        title: s.title,
+        weight: s.weight,
       };
     });
   }
@@ -287,11 +290,33 @@ export class GraphScene {
   private onUp = (e: PointerEvent) => {
     if (this.dragging && !this.dragMoved) {
       const rect = this.canvas.getBoundingClientRect();
-      const id = this.hitTest(e.clientX - rect.left, e.clientY - rect.top);
-      this.onSelect(id);
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      if (this.fieldFade > 0.5) this.onFuturePick(this.fieldPickAt(mx, my));
+      else this.onSelect(this.hitTest(mx, my));
     }
     this.dragging = false;
   };
+
+  // Click a region of the 1,000-futures cloud -> the nearest distinct outcomes.
+  private fieldPickAt(sx: number, sy: number): { title: string; weight: number; hue: number }[] {
+    const near = this.field
+      .map((f) => {
+        const p = this.worldToScreen(f.x, f.y);
+        return { f, d: Math.hypot(p.x - sx, p.y - sy) };
+      })
+      .filter((o) => o.d < 130)
+      .sort((a, b) => a.d - b.d);
+    const seen = new Set<string>();
+    const out: { title: string; weight: number; hue: number }[] = [];
+    for (const o of near) {
+      if (seen.has(o.f.title)) continue;
+      seen.add(o.f.title);
+      out.push({ title: o.f.title, weight: o.f.weight, hue: o.f.hue });
+      if (out.length >= 5) break;
+    }
+    return out;
+  }
 
   private onLeave = () => {
     this.mouse.active = false;

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { DecisionInput, EventNode, FutureSample, Simulation } from "./sim/types";
 import {
-  ensureChildren, forkTimeline, generateSimulation, retranslate, setCurrent, simulateFutures,
+  ensureChildren, forkTimeline, generateSimulation, pathTo, retranslate, setCurrent, simulateFutures,
 } from "./sim/engine";
 import { buildShareUrl, readShareFromUrl } from "./sim/share";
+import { loadStories, saveStory, storyId, type StoryRecord } from "./sim/history";
 import { setSoundEnabled, sfx } from "./audio/sound";
 import GraphCanvas from "./graph/GraphCanvas";
 import Landing from "./ui/Landing";
@@ -24,6 +25,7 @@ export default function App() {
   const [phase, setPhase] = useState<Phase>("landing");
   const [sim, setSim] = useState<Simulation | null>(null);
   const [futures, setFutures] = useState<FutureSample[] | null>(null);
+  const [futurePicks, setFuturePicks] = useState<{ title: string; weight: number; hue: number }[] | null>(null);
   const [focusTimeline, setFocusTimeline] = useState<string | null>(null);
   const [whatIfNode, setWhatIfNode] = useState<EventNode | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -35,6 +37,8 @@ export default function App() {
   const [pulseSignal, setPulseSignal] = useState(0);
   const [pulseNodeId, setPulseNodeId] = useState<string | null>(null);
   const [pulseStrength, setPulseStrength] = useState(1);
+  const [stories, setStories] = useState<StoryRecord[]>(() => loadStories());
+  const savedEndRef = useRef<string | null>(null);
   const toastTimer = useRef<number>(0);
 
   // Deep-link: a shared universe skips the landing and rebuilds deterministically.
@@ -61,6 +65,25 @@ export default function App() {
     [sim],
   );
   const flyTo = currentId;
+
+  // When a story reaches an ending, remember it (main timeline only, so it can
+  // be replayed exactly) for the "past universes" gallery.
+  useEffect(() => {
+    if (!sim || !currentId) return;
+    const node = sim.nodes[currentId];
+    if (!node || node.expandable || node.type !== "outcome") return;
+    const path = pathTo(sim, currentId);
+    if (!path.every((n) => n.timelineId === "A")) return; // forked — skip
+    const choices = path.slice(1).map((n, i) => path[i].children.indexOf(n.id));
+    if (choices.includes(-1)) return;
+    const id = storyId(sim.seed, choices);
+    if (savedEndRef.current === id) return;
+    savedEndRef.current = id;
+    setStories(saveStory({
+      id, input: sim.decision, seed: sim.seed, locale: sim.locale,
+      endingTitle: node.title, choices, when: Date.now(),
+    }));
+  }, [currentId, sim]);
 
   // Keep a ref to the live simulation so engine mutations happen exactly once,
   // OUTSIDE the state updater (React may invoke updaters more than once).
@@ -105,6 +128,30 @@ export default function App() {
 
   // ---- flow ----------------------------------------------------------------
   const handleBegin = () => setPhase("form");
+
+  // Revisit a saved story — regenerate its universe and replay its exact path.
+  const openStory = (rec: StoryRecord) => {
+    setLocale(rec.locale);
+    const s = generateSimulation(rec.input, rec.seed, rec.locale);
+    let curId = s.rootId;
+    for (const idx of rec.choices) {
+      ensureChildren(s, curId);
+      const childId = s.nodes[curId].children[idx];
+      if (childId == null) break;
+      setCurrent(s, childId);
+      curId = childId;
+    }
+    simRef.current = s;
+    setSim(s);
+    setFutures(null);
+    setFuturePicks(null);
+    setFocusTimeline(null);
+    setStoryCollapsed(false);
+    savedEndRef.current = rec.id;
+    window.history.replaceState(null, "", buildShareUrl(rec.input, rec.seed, rec.locale));
+    setPhase("graph");
+    setTimeout(() => focusOn(curId), 220);
+  };
 
   const handleSubmit = (input: DecisionInput) => {
     const s = generateSimulation(input, undefined, locale);
@@ -172,8 +219,9 @@ export default function App() {
 
   const onSimulateFutures = () => {
     if (!sim) return;
-    if (futures) { setFutures(null); return; }
+    if (futures) { setFutures(null); setFuturePicks(null); return; }
     setFutures(simulateFutures(sim, 1000));
+    setFuturePicks(null);
     if (soundOn) sfx.swell();
     setTimeout(recenter, 60);
   };
@@ -213,7 +261,7 @@ export default function App() {
   return (
     <div className="app">
       <AnimatePresence mode="wait">
-        {phase === "landing" && <Landing key="landing" onBegin={handleBegin} />}
+        {phase === "landing" && <Landing key="landing" onBegin={handleBegin} stories={stories} onOpenStory={openStory} />}
         {phase === "form" && <DecisionForm key="form" onSubmit={handleSubmit} onBack={() => setPhase("landing")} />}
         {phase === "generating" && <Generating key="gen" onDone={handleGenDone} />}
       </AnimatePresence>
@@ -225,6 +273,7 @@ export default function App() {
             sim={sim}
             selectedId={currentId}
             onSelectNode={onSelectNode}
+            onFuturePick={(picks) => { setFuturePicks(picks.length ? picks : null); if (soundOn) sfx.node(); }}
             flyToId={flyTo}
             futures={futures}
             focusTimeline={focusTimeline}
@@ -239,11 +288,30 @@ export default function App() {
           />
 
           {futures ? (
-            <motion.div className="futures-info" key="fi"
-              initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }}>
-              <div className="big">{t.futures.count}</div>
-              <p>{t.futures.body}</p>
-            </motion.div>
+            <>
+              <motion.div className="futures-info" key="fi"
+                initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8 }}>
+                <div className="big">{t.futures.count}</div>
+                <p>{t.futures.body}</p>
+                <p className="futures-hint">◦ {t.futures.hint}</p>
+              </motion.div>
+              <AnimatePresence>
+                {futurePicks && (
+                  <motion.div className="future-picks" key="fp"
+                    initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
+                    transition={{ duration: 0.35 }}>
+                    <div className="fp-head">{t.futures.near}</div>
+                    {futurePicks.map((p, i) => (
+                      <div className="fp-row" key={i}>
+                        <span className="fp-dot" style={{ background: `hsl(${p.hue},85%,66%)` }} />
+                        <span className="fp-title">{p.title}</span>
+                        <span className="fp-weight">{Math.round(p.weight * 100)}%</span>
+                      </div>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </>
           ) : (
             <div className="caption">
               {t.caption.pre}<b>{t.caption.strong}</b>{t.caption.post}

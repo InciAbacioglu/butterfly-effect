@@ -454,7 +454,7 @@ export const CONTINUATION: Template[] = [
 // A second, contextual sentence appended to every chapter's description so the
 // story reads with real texture — chosen from the node's own shape (how pivotal,
 // how bright or hard, how far downstream), not written per-template.
-type DetailBucket = "pivot" | "bright" | "hard" | "quiet" | "echo";
+type DetailBucket = "pivot" | "bright" | "hard" | "quiet" | "echo" | "forward";
 const DETAIL: Record<DetailBucket, LStr[]> = {
   pivot: [
     L("This is one of the moments the whole story could turn on.", "Bütün hikâyenin dönebileceği anlardan biri bu."),
@@ -496,6 +496,15 @@ const DETAIL: Record<DetailBucket, LStr[]> = {
     L("The first wingbeat is a long way back now.", "İlk kanat çırpışı artık çok gerilerde."),
     L("Still the same story, just much further along.", "Hâlâ aynı hikâye, sadece çok daha ileride."),
   ],
+  // A forward-looking closing beat, appended so each chapter reads as a paragraph.
+  forward: [
+    L("What it leads to, you can't quite see from here.", "Nereye götürdüğünü buradan tam göremezsin."),
+    L("The next turn is already forming, out of sight.", "Sıradaki dönemeç, görüş dışında çoktan şekilleniyor."),
+    L("From here, more than one road quietly opens.", "Buradan birden fazla yol sessizce açılıyor."),
+    L("It leaves a mark you'll only read much later.", "Ancak çok sonra okuyacağın bir iz bırakıyor."),
+    L("Small now — but it keeps moving, and so do you.", "Şimdilik küçük — ama durmadan ilerliyor, sen de öyle."),
+    L("Whatever comes next, this is quietly underneath it.", "Sırada ne varsa, sessizce altında bu var."),
+  ],
 };
 
 // Choose which contextual sentence to append — as a language-independent ref, so
@@ -510,6 +519,10 @@ export function pickDetailRef(
   else if (valence >= 0.3) bucket = "bright";
   else bucket = "quiet";
   return [bucket, Math.floor(rand2 * DETAIL[bucket].length)];
+}
+
+export function pickForwardRef(rand: number): [string, number] {
+  return ["forward", Math.floor(rand * DETAIL.forward.length)];
 }
 
 export function resolveDetail(ref: [string, number], locale: Locale): string {

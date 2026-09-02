@@ -17,7 +17,7 @@ export interface NodeSource {
   title?: LStr;
   descBase?: LStr;
   assume?: LStr;
-  detail?: [string, number]; // [DetailBucket, index] into the narrative-detail pool
+  details?: [string, number][]; // [DetailBucket, index] refs appended to the base line
   tf?: [number, number];     // [bucketIndex, choiceIndex] into the timeframe pool
   terminal?: boolean;
   rootWhen?: string;         // for the root node

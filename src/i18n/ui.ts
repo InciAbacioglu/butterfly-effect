@@ -4,7 +4,7 @@ export type Locale = "en" | "tr";
 // sim/knowledge.ts; this is only the UI shell.
 export interface UIStrings {
   brand: string;
-  landing: { eyebrow: string; titleLine1: string; titleLine2: string; subtitle: string; begin: string };
+  landing: { eyebrow: string; titleLine1: string; titleLine2: string; subtitle: string; begin: string; past: string };
   form: {
     heading: string; sub: string; whatHappened: string; placeholder: string;
     examples: string[]; whenLabel: string; whens: { id: string; label: string }[];
@@ -12,7 +12,7 @@ export interface UIStrings {
   };
   generating: { lines: string[]; sub: string };
   caption: { pre: string; strong: string; post: string };
-  futures: { count: string; body: string };
+  futures: { count: string; body: string; hint: string; near: string };
   hud: {
     sound: string; muted: string; share: string; neu: string; rewind: string;
     youAreHere: string; futures: string; collapse: string; fit: string; reflect: string;
@@ -46,7 +46,7 @@ export const STRINGS: Record<Locale, UIStrings> = {
       eyebrow: "A simulation of consequence",
       titleLine1: "BUTTERFLY", titleLine2: "EFFECT",
       subtitle: "What if one small decision changed everything?",
-      begin: "Begin",
+      begin: "Begin", past: "Your past universes",
     },
     form: {
       heading: "Tell us about one small decision.",
@@ -75,7 +75,7 @@ export const STRINGS: Record<Locale, UIStrings> = {
       sub: "these are possibilities · not predictions",
     },
     caption: { pre: "Possibilities, not predictions — these are ", strong: "simulation weights", post: ", not real-world odds." },
-    futures: { count: "1,000", body: "possible futures from one small decision. Each point is a simulated trajectory — brighter where the model leans, faint where it only wonders. None of them are promises." },
+    futures: { count: "1,000", body: "possible futures from one small decision. Each point is a simulated trajectory — brighter where the model leans, faint where it only wonders. None of them are promises.", hint: "Tap the cloud to read the futures there.", near: "Futures near here" },
     hud: {
       sound: "Sound", muted: "Muted", share: "Share", neu: "New", rewind: "Rewind",
       youAreHere: "You are here", futures: "1,000 futures", collapse: "Collapse", fit: "Fit", reflect: "Reflect",
@@ -117,7 +117,7 @@ export const STRINGS: Record<Locale, UIStrings> = {
       eyebrow: "Bir sonuç simülasyonu",
       titleLine1: "KELEBEK", titleLine2: "ETKİSİ",
       subtitle: "Ya küçük bir karar her şeyi değiştirseydi?",
-      begin: "Başla",
+      begin: "Başla", past: "Önceki evrenlerin",
     },
     form: {
       heading: "Bize küçük bir kararından bahset.",
@@ -146,7 +146,7 @@ export const STRINGS: Record<Locale, UIStrings> = {
       sub: "bunlar olasılıklar · kehanet değil",
     },
     caption: { pre: "Olasılıklar, kehanet değil — bunlar ", strong: "simülasyon ağırlıkları", post: ", gerçek dünya olasılıkları değil." },
-    futures: { count: "1.000", body: "küçük bir karardan doğan olası gelecek. Her nokta simüle edilmiş bir yörünge — modelin eğilim gösterdiği yerde parlak, yalnızca merak ettiği yerde soluk. Hiçbiri bir söz değil." },
+    futures: { count: "1.000", body: "küçük bir karardan doğan olası gelecek. Her nokta simüle edilmiş bir yörünge — modelin eğilim gösterdiği yerde parlak, yalnızca merak ettiği yerde soluk. Hiçbiri bir söz değil.", hint: "Oradaki gelecekleri okumak için buluta dokun.", near: "Buradaki gelecekler" },
     hud: {
       sound: "Ses", muted: "Sessiz", share: "Paylaş", neu: "Yeni", rewind: "Geri sar",
       youAreHere: "Buradasın", futures: "1.000 gelecek", collapse: "Kapat", fit: "Sığdır", reflect: "Düşün",
