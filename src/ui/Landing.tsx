@@ -9,9 +9,10 @@ interface Props {
   onBegin: () => void;
   stories?: StoryRecord[];
   onOpenStory?: (rec: StoryRecord) => void;
+  onClearStories?: () => void;
 }
 
-export default function Landing({ onBegin, stories = [], onOpenStory }: Props) {
+export default function Landing({ onBegin, stories = [], onOpenStory, onClearStories }: Props) {
   const { t } = useLocale();
   const [converge, setConverge] = useState(false);
 
@@ -68,7 +69,10 @@ export default function Landing({ onBegin, stories = [], onOpenStory }: Props) {
               {stories.length > 0 && onOpenStory && (
                 <motion.div className="gallery"
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.9, duration: 1 }}>
-                  <div className="gallery-label">{t.landing.past}</div>
+                  <div className="gallery-label">
+                    <span>{t.landing.past} · {stories.length}</span>
+                    {onClearStories && <button className="gallery-clear" onClick={onClearStories} title="Clear">✕</button>}
+                  </div>
                   <div className="gallery-list">
                     {stories.slice(0, 5).map((s) => (
                       <button key={s.id} className="gallery-item" onClick={() => onOpenStory(s)}>

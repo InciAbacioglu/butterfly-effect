@@ -5,7 +5,7 @@ import {
   ensureChildren, forkTimeline, generateSimulation, pathTo, retranslate, setCurrent, simulateFutures,
 } from "./sim/engine";
 import { buildShareUrl, readShareFromUrl } from "./sim/share";
-import { loadStories, saveStory, storyId, type StoryRecord } from "./sim/history";
+import { clearStories, loadStories, saveStory, storyId, type StoryRecord } from "./sim/history";
 import { setSoundEnabled, sfx } from "./audio/sound";
 import GraphCanvas from "./graph/GraphCanvas";
 import Landing from "./ui/Landing";
@@ -261,7 +261,7 @@ export default function App() {
   return (
     <div className="app">
       <AnimatePresence mode="wait">
-        {phase === "landing" && <Landing key="landing" onBegin={handleBegin} stories={stories} onOpenStory={openStory} />}
+        {phase === "landing" && <Landing key="landing" onBegin={handleBegin} stories={stories} onOpenStory={openStory} onClearStories={() => setStories(clearStories())} />}
         {phase === "form" && <DecisionForm key="form" onSubmit={handleSubmit} onBack={() => setPhase("landing")} />}
         {phase === "generating" && <Generating key="gen" onDone={handleGenDone} />}
       </AnimatePresence>

@@ -129,7 +129,9 @@ button { font-family: inherit; cursor: pointer; }
 
 /* ---- landing gallery (past universes) ---- */
 .gallery { margin-top: 30px; width: min(440px, 88vw); }
-.gallery-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 12px; }
+.gallery-label { display: flex; align-items: center; justify-content: space-between; font-family: var(--mono); font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 12px; }
+.gallery-clear { background: none; border: none; color: var(--ink-faint); font-size: 12px; padding: 2px 4px; transition: color 0.2s; letter-spacing: 0; cursor: pointer; }
+.gallery-clear:hover { color: var(--ink-dim); }
 .gallery-list { display: flex; flex-direction: column; gap: 6px; }
 .gallery-item {
   display: flex; align-items: center; gap: 8px; text-align: left; width: 100%;
