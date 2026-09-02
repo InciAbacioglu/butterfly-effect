@@ -2,11 +2,11 @@ import type {
   DecisionInput, EventNode, FutureSample, NodeType, Simulation, Timeline,
 } from "./types";
 import {
-  CONTINUATION, ENDINGS, detectDomain, fillPlaceholders, narrativeDetail, pickCity, resolve,
-  type Domain, type Locale, type Template,
+  CONTINUATION, ENDINGS, detectDomain, fillPlaceholders, pickCity, pickDetailRef,
+  resolve, resolveDetail, type Domain, type Locale, type Template,
 } from "./knowledge";
 import {
-  hashString, makeRng, pick, pickWeighted, range, shuffle, type Rng,
+  hashString, makeRng, pickWeighted, range, shuffle, type Rng,
 } from "./rng";
 
 const BASE_HUE = 152; // electric green — timeline A
@@ -29,10 +29,48 @@ const TIMEFRAMES: Record<Locale, string[][]> = {
   ],
 };
 
-function timeframeFor(depth: number, rng: Rng, locale: Locale): string {
-  const buckets = TIMEFRAMES[locale];
-  const bucket = buckets[Math.min(depth, buckets.length - 1)];
-  return pick(rng, bucket);
+// Timeframes are stored as a language-independent [bucket, choice] ref (the two
+// languages share the same shape) so they can be re-resolved on a language switch.
+function tfRef(depth: number, rng: Rng): [number, number] {
+  const b = Math.min(depth, TIMEFRAMES.en.length - 1);
+  return [b, Math.floor(rng() * TIMEFRAMES.en[b].length)];
+}
+function resolveTf(ref: [number, number], locale: Locale): string {
+  const bucket = TIMEFRAMES[locale][ref[0]];
+  return bucket[ref[1]] ?? bucket[0];
+}
+
+// Resolve (or re-resolve) a node's visible text from its language-independent
+// source. Used both at creation and when switching language.
+function applyNodeText(node: EventNode, sim: Simulation) {
+  const src = node.src;
+  if (!src) return;
+  const loc = sim.locale;
+  const city = pickCity(sim.seed);
+  const subj = sim.subject;
+  if (src.kind === "root") {
+    node.description = loc === "tr"
+      ? "Diğer her şeyin büyüdüğü o tek, küçük an."
+      : "The single, small moment everything else grows from.";
+    node.timeframe = whenLabel(src.rootWhen ?? "today", loc);
+    return; // title is the user's own words — never translated
+  }
+  if (src.kind === "fork") {
+    const tt = src.forkTargetId ? sim.nodes[src.forkTargetId]?.title ?? "" : "";
+    node.description = loc === "tr"
+      ? `"${tt}" anında farklı seçtiğin bir dal.`
+      : `A branch where you chose differently at "${tt}".`;
+    node.assumption = loc === "tr"
+      ? "Alternatif bir zaman çizgisi — sonrasındaki her şey yeni bir simülasyon."
+      : "An alternate timeline — everything downstream is a fresh simulation.";
+    if (src.tf) node.timeframe = resolveTf(src.tf, loc);
+    return; // title is the user's alteration text
+  }
+  node.title = fillPlaceholders(resolve(src.title!, loc), subj, city);
+  const base = fillPlaceholders(resolve(src.descBase!, loc), subj, city);
+  node.description = src.terminal || !src.detail ? base : `${base} ${resolveDetail(src.detail, loc)}`;
+  if (src.tf) node.timeframe = resolveTf(src.tf, loc);
+  node.assumption = src.assume ? resolve(src.assume, loc) : undefined;
 }
 
 // Every node gets its own deterministic rng derived from the seed + its id,
@@ -55,35 +93,38 @@ function templateToNode(
 ): EventNode {
   const id = makeId(opts.timelineId);
   const rng = nodeRng(sim, id);
-  const title = fillPlaceholders(resolve(tpl.title, sim.locale), sim.subject, pickCity(sim.seed));
-  const baseDesc = fillPlaceholders(resolve(tpl.desc, sim.locale), sim.subject, pickCity(sim.seed));
-  // Endings carry their own full prose; other chapters get a contextual second
-  // sentence so they read fuller.
-  const desc = opts.terminal
-    ? baseDesc
-    : `${baseDesc} ${narrativeDetail(tpl.valence, tpl.influence, opts.depth, rng(), rng(), sim.locale)}`;
   const jitter = range(rng, 0.85, 1.15);
   const weight = Math.max(0.04, Math.min(1, opts.baseWeight * tpl.weight * jitter * (opts.faint ? 0.4 : 1)));
   // Confidence fades with depth — deeper futures are more speculative.
   const confidence = Math.max(0.12, 1 - opts.depth * 0.14 - (opts.faint ? 0.25 : 0)) * range(rng, 0.92, 1.05);
-  return {
+  const tf = tfRef(opts.depth, rng);
+  // Endings carry their own full prose; other chapters get a contextual sentence.
+  const detail = opts.terminal ? undefined : pickDetailRef(tpl.valence, tpl.influence, opts.depth, rng(), rng());
+
+  const node: EventNode = {
     id,
-    title,
-    description: desc,
+    title: "",
+    description: "",
     type: opts.type,
-    timeframe: timeframeFor(opts.depth, rng, sim.locale),
+    timeframe: "",
     timeOrder: opts.depth,
     weight,
     confidence: Math.max(0.1, Math.min(1, confidence)),
     influence: tpl.influence,
-    assumption: tpl.assumption ? resolve(tpl.assumption, sim.locale) : undefined,
     domain: domain.id,
     parents: opts.parentId ? [opts.parentId] : [],
     children: [],
     depth: opts.depth,
     timelineId: opts.timelineId,
     expandable: !opts.terminal, // endings are terminal; everything else grows on
+    tone: tpl.valence,
+    src: {
+      kind: "template", title: tpl.title, descBase: tpl.desc,
+      assume: tpl.assumption, detail, tf, terminal: !!opts.terminal,
+    },
   };
+  applyNodeText(node, sim);
+  return node;
 }
 
 function domainOf(sim: Simulation): Domain {
@@ -111,6 +152,42 @@ function makeChild(
   return child.id;
 }
 
+// The accumulated emotional tone of the path leading to a node.
+function pathMood(sim: Simulation, node: EventNode): number {
+  let sum = 0, cnt = 0;
+  let cur: EventNode | undefined = node;
+  const guard = new Set<string>();
+  while (cur && !guard.has(cur.id)) {
+    guard.add(cur.id);
+    if (typeof cur.tone === "number") { sum += cur.tone; cnt += 1; }
+    cur = cur.parents[0] ? sim.nodes[cur.parents[0]] : undefined;
+  }
+  return cnt ? sum / cnt : 0;
+}
+
+function weightedIndex(rng: Rng, weights: number[]): number {
+  const total = weights.reduce((s, w) => s + Math.max(0.001, w), 0);
+  let r = rng() * total;
+  for (let i = 0; i < weights.length; i++) {
+    r -= Math.max(0.001, weights[i]);
+    if (r <= 0) return i;
+  }
+  return weights.length - 1;
+}
+
+// Endings that fit the mood of the path taken — a bright journey earns brighter
+// finales, a hard one earns rougher ones — so where a story lands feels earned.
+function pickEndings(rng: Rng, mood: number, n: number): Template[] {
+  const pool = ENDINGS.slice();
+  const chosen: Template[] = [];
+  for (let k = 0; k < n && pool.length; k++) {
+    const idx = weightedIndex(rng, pool.map((e) => 0.25 + Math.max(0, 1 - Math.abs(e.valence - mood))));
+    chosen.push(pool[idx]);
+    pool.splice(idx, 1);
+  }
+  return chosen;
+}
+
 function growChildren(sim: Simulation, node: EventNode, domain: Domain): string[] {
   if (node.children.length > 0 || !node.expandable) return [];
   const childDepth = node.depth + 1;
@@ -125,9 +202,10 @@ function growChildren(sim: Simulation, node: EventNode, domain: Domain): string[
     return shuffle(rng, pool.slice()).slice(0, n);
   };
 
-  // The story has run long enough — it must conclude. Offer only endings.
+  // The story has run long enough — it must conclude. Offer only endings, in
+  // tones that fit the path taken.
   if (childDepth >= MAX_END) {
-    for (const tpl of pickDistinct(ENDINGS, 2)) {
+    for (const tpl of pickEndings(rng, pathMood(sim, node), 2)) {
       newIds.push(makeChild(sim, domain, tpl, node, "outcome", true));
     }
     return newIds;
@@ -150,7 +228,7 @@ function growChildren(sim: Simulation, node: EventNode, domain: Domain): string[
   if (childDepth >= MIN_END) {
     const endProb = 0.14 + (childDepth - MIN_END) * 0.2;
     if (rng() < endProb) {
-      const [tpl] = pickDistinct(ENDINGS, 1);
+      const [tpl] = pickEndings(rng, pathMood(sim, node), 1);
       newIds.push(makeChild(sim, domain, tpl, node, "outcome", true));
     }
   }
@@ -205,11 +283,9 @@ export function generateSimulation(input: DecisionInput, seedOverride?: number, 
   const root: EventNode = {
     id: rootId,
     title: input.text.trim() || (locale === "tr" ? "Küçük bir karar" : "One small decision"),
-    description: locale === "tr"
-      ? "Diğer her şeyin büyüdüğü o tek, küçük an."
-      : "The single, small moment everything else grows from.",
+    description: "",
     type: "root",
-    timeframe: whenLabel(input.when, locale),
+    timeframe: "",
     timeOrder: 0,
     weight: 1,
     confidence: 1,
@@ -221,7 +297,9 @@ export function generateSimulation(input: DecisionInput, seedOverride?: number, 
     timelineId: "A",
     expandable: true,
     current: true,
+    src: { kind: "root", rootWhen: input.when },
   };
+  applyNodeText(root, sim);
   sim.nodes[rootId] = root;
   sim.order.push(rootId);
   sim.rootId = rootId;
@@ -270,6 +348,27 @@ export function ensureChildren(sim: Simulation, nodeId: string): string[] {
   return growChildren(sim, node, domainOf(sim));
 }
 
+// Re-translate an entire simulation in place when the user switches language —
+// preserving the whole tree, the explored path, forks, and current position.
+export function retranslate(sim: Simulation, locale: Locale) {
+  if (sim.locale === locale) return;
+  sim.locale = locale;
+  const domain = detectDomain(sim.decision.text);
+  sim.subject = domain.extractSubject(sim.decision.text, locale);
+  for (const tl of Object.values(sim.timelines)) {
+    tl.label = (locale === "tr" ? "Zaman Çizgisi " : "Timeline ") + tl.id;
+  }
+  // Non-forks first, so a fork's description can read its (retranslated) target.
+  for (const id of sim.order) {
+    const n = sim.nodes[id];
+    if (n.src && n.src.kind !== "fork") applyNodeText(n, sim);
+  }
+  for (const id of sim.order) {
+    const n = sim.nodes[id];
+    if (n.src && n.src.kind === "fork") applyNodeText(n, sim);
+  }
+}
+
 // The path from the origin down to a node — the story so far.
 export function pathTo(sim: Simulation, nodeId: string): EventNode[] {
   const out: EventNode[] = [];
@@ -310,25 +409,22 @@ export function forkTimeline(sim: Simulation, nodeId: string, alteration: string
   const alt: EventNode = {
     id: altId,
     title: alteration.trim() || (tr ? `Onun yerine: "${target.title}" değil` : `Instead: not "${target.title}"`),
-    description: tr
-      ? `"${target.title}" anında farklı seçtiğin bir dal.`
-      : `A branch where you chose differently at "${target.title}".`,
+    description: "",
     type: "decision",
-    timeframe: target.timeframe,
+    timeframe: "",
     timeOrder: target.depth,
     weight: Math.max(0.3, target.weight * range(rng, 0.8, 1.05)),
     confidence: Math.max(0.4, target.confidence),
     influence: "high",
-    assumption: tr
-      ? "Alternatif bir zaman çizgisi — sonrasındaki her şey yeni bir simülasyon."
-      : "An alternate timeline — everything downstream is a fresh simulation.",
     domain: domain.id,
     parents: [parentId],
     children: [],
     depth: target.depth,
     timelineId: tlId,
-    expandable: target.depth < domain.stages.length,
+    expandable: true,
+    src: { kind: "fork", forkTargetId: target.id, tf: tfRef(target.depth, rng) },
   };
+  applyNodeText(alt, sim);
   sim.nodes[altId] = alt;
   sim.order.push(altId);
   tl.rootId = altId;

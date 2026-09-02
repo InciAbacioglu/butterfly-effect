@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { DecisionInput, EventNode, FutureSample, Simulation } from "./sim/types";
 import {
-  ensureChildren, forkTimeline, generateSimulation, setCurrent, simulateFutures,
+  ensureChildren, forkTimeline, generateSimulation, retranslate, setCurrent, simulateFutures,
 } from "./sim/engine";
 import { buildShareUrl, readShareFromUrl } from "./sim/share";
 import { setSoundEnabled, sfx } from "./audio/sound";
@@ -32,6 +32,9 @@ export default function App() {
   const [recenterSignal, setRecenterSignal] = useState(0);
   const [focusSignal, setFocusSignal] = useState(0);
   const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
+  const [pulseSignal, setPulseSignal] = useState(0);
+  const [pulseNodeId, setPulseNodeId] = useState<string | null>(null);
+  const [pulseStrength, setPulseStrength] = useState(1);
   const toastTimer = useRef<number>(0);
 
   // Deep-link: a shared universe skips the landing and rebuilds deterministically.
@@ -64,6 +67,17 @@ export default function App() {
   const simRef = useRef<Simulation | null>(null);
   useEffect(() => { simRef.current = sim; }, [sim]);
 
+  // Switching language re-translates the entire live story in place — the path,
+  // forks and current position are all preserved.
+  useEffect(() => {
+    const s = simRef.current;
+    if (s && s.locale !== locale) {
+      retranslate(s, locale);
+      simRef.current = { ...s };
+      setSim(simRef.current);
+    }
+  }, [locale]);
+
   const applyEngine = useCallback((fn: (s: Simulation) => void) => {
     const s = simRef.current;
     if (!s) return;
@@ -82,6 +96,11 @@ export default function App() {
   const focusOn = (id: string | null) => {
     setFocusNodeId(id);
     setFocusSignal((n) => n + 1);
+  };
+  const pulse = (id: string | null, strength = 1) => {
+    setPulseNodeId(id);
+    setPulseStrength(strength);
+    setPulseSignal((n) => n + 1);
   };
 
   // ---- flow ----------------------------------------------------------------
@@ -105,14 +124,15 @@ export default function App() {
   };
 
   // ---- the core loop: move the story to a node (grows its next steps) -------
-  const jumpTo = (id: string | null) => {
+  const jumpTo = (id: string | null, strength = 1) => {
     if (!id) return;
     applyEngine((s) => { setCurrent(s, id); ensureChildren(s, id); });
     if (futures) setFutures(null);
     focusOn(id);
+    pulse(id, strength);
   };
 
-  const onChoose = (id: string) => { jumpTo(id); if (soundOn) sfx.branch(); };
+  const onChoose = (id: string) => { jumpTo(id); if (soundOn) sfx.wing(); };
   const onSelectNode = (id: string | null) => { if (id) { jumpTo(id); if (soundOn) sfx.select(); } };
 
   const onBack = () => {
@@ -137,7 +157,10 @@ export default function App() {
     });
     setWhatIfNode(null);
     setFocusTimeline(null);
-    if (created) setTimeout(() => focusOn((created as { nodeId: string }).nodeId), 60);
+    if (created) {
+      const nid = (created as { nodeId: string }).nodeId;
+      setTimeout(() => { focusOn(nid); pulse(nid, 1.9); }, 60);
+    }
     if (soundOn) sfx.fork();
   };
 
@@ -210,6 +233,9 @@ export default function App() {
             focusNodeId={focusNodeId}
             focusSignal={focusSignal}
             hereLabel={t.here}
+            pulseNodeId={pulseNodeId}
+            pulseStrength={pulseStrength}
+            pulseSignal={pulseSignal}
           />
 
           {futures ? (

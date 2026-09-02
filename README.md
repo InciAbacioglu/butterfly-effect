@@ -41,12 +41,23 @@ npm run build    # production build to dist/
    from a wide, varied pool, so where a story lands rarely feels the same twice.
    Any point can be re-read as flowing prose via **Read as a story**.
 5. **The graph** — the same story drawn as a living canvas constellation (time
-   flows left→right; node size = influence, opacity = certainty). Click any node
-   to jump the story there; the butterfly flies to follow you.
+   flows left→right; node size = influence, opacity = certainty; the path you've
+   actually travelled glows brighter). Click any node to jump the story there;
+   the butterfly flies to follow you, and every choice sends a **wingbeat
+   shockwave** rippling out from the node — a small flap, and the system shifts.
    - **What if?** branches a whole new coloured timeline that coexists with the original.
    - **Back** flies the butterfly to the previous chapter.
    - **1,000 futures** renders a statistical field of sampled trajectories.
    - **Reflect** ends on a quiet, emotional beat.
+6. **Emotional arc** — the tone of the path you take accumulates, and the ending
+   is chosen to match it: a bright journey earns a brighter finale, a hard one a
+   rougher one, so where a story lands feels *earned*.
+7. **Share** — at the end (or any time) generate a downloadable **story card**
+   summarising the origin → ending, or copy a deep-link that reproduces the run.
+8. **Language** — switch EN ⇄ TR at any point; the whole live story
+   re-translates in place, path and position preserved.
+9. **Keyboard & motion** — pick choices with number keys, Backspace to step back,
+   R to read, S to share; honours `prefers-reduced-motion`.
 6. **Share** — the whole universe is encoded in the URL and rebuilds deterministically.
 
 ## Architecture

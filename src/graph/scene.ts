@@ -12,6 +12,8 @@ interface VNode {
 }
 
 interface FieldPoint { x: number; y: number; r: number; hue: number; a: number; twk: number; }
+interface Shock { x: number; y: number; life: number; maxLife: number; maxR: number; hue: number; }
+interface Spark { x: number; y: number; vx: number; vy: number; life: number; maxLife: number; size: number; hue: number; }
 
 const EASE = (t: number) => 1 - Math.pow(1 - t, 3);
 
@@ -43,6 +45,11 @@ export class GraphScene {
   private futures: FutureSample[] | null = null;
   private field: FieldPoint[] = [];
   private fieldFade = 0;
+
+  private shocks: Shock[] = [];
+  private sparks: Spark[] = [];
+  private reduceMotion = typeof window !== "undefined"
+    && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
   onSelect: (id: string | null) => void = () => {};
   onHoverChange: (id: string | null) => void = () => {};
@@ -126,6 +133,7 @@ export class GraphScene {
       this.focusOn(cur, 0.82);
       this.cam = { ...this.camT };
     }
+    this.recomputePath(this.selected);
   }
 
   private applyVisibility() {
@@ -139,11 +147,49 @@ export class GraphScene {
     }
   }
 
-  setSelected(id: string | null) { this.selected = id; }
+  private pathSet = new Set<string>();
+
+  setSelected(id: string | null) { this.selected = id; this.recomputePath(id); }
+
+  private recomputePath(id: string | null) {
+    this.pathSet.clear();
+    if (!this.sim || !id) return;
+    let cur: EventNode | undefined = this.sim.nodes[id];
+    const guard = new Set<string>();
+    while (cur && !guard.has(cur.id)) {
+      guard.add(cur.id);
+      this.pathSet.add(cur.id);
+      cur = cur.parents[0] ? this.sim.nodes[cur.parents[0]] : undefined;
+    }
+  }
   setFocusTimeline(id: string | null) { this.focusTl = id; this.applyVisibility(); }
   setMaxDepth(n: number) { this.maxDepth = n; this.applyVisibility(); }
 
   flyButterflyTo(id: string | null) { this.flyTarget = id; }
+
+  // A wingbeat that ripples through the graph: shock ring + spark burst at the
+  // node, and a beat of the butterfly's wings. This is the butterfly effect made
+  // physical — a small flap, and the system visibly shifts.
+  pulseAt(id: string | null, strength = 1) {
+    const vn = id ? this.v.get(id) : null;
+    const node = id && this.sim ? this.sim.nodes[id] : null;
+    if (!vn || !node) return;
+    const hue = this.sim!.timelines[node.timelineId]?.hue ?? 152;
+    this.shocks.push({ x: vn.x, y: vn.y, life: 0, maxLife: 0.9, maxR: (this.reduceMotion ? 55 : 120) * strength, hue });
+    if (this.reduceMotion) return; // ring only — no spark burst / wingbeat
+    const count = Math.round(16 * strength);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const sp = (60 + Math.random() * 160) * strength;
+      this.sparks.push({
+        x: vn.x, y: vn.y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 0, maxLife: 0.6 + Math.random() * 0.7,
+        size: 1 + Math.random() * 2.4, hue: hue + (Math.random() - 0.5) * 40,
+      });
+    }
+    this.butterfly.beat();
+  }
 
   focusNode(id: string) {
     const p = this.layout.get(id);
@@ -331,6 +377,18 @@ export class GraphScene {
     this.fieldFade += (fTarget - this.fieldFade) * Math.min(1, dt * 3);
     for (const f of this.field) f.twk += dt * 1.5;
 
+    // Shockwaves + sparks.
+    for (const s of this.shocks) s.life += dt;
+    this.shocks = this.shocks.filter((s) => s.life < s.maxLife);
+    for (const sp of this.sparks) {
+      sp.life += dt;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vx *= 1 - dt * 2.2;
+      sp.vy *= 1 - dt * 2.2;
+    }
+    this.sparks = this.sparks.filter((sp) => sp.life < sp.maxLife);
+
     // Butterfly follows its target node (screen space).
     this.butterfly.update(dt);
     if (this.flyTarget) {
@@ -353,8 +411,40 @@ export class GraphScene {
     this.drawEdges(1 - dim);
     this.drawNodes(1 - dim);
     if (this.fieldFade > 0.01) this.drawField();
+    this.drawShocks();
     this.butterfly.draw(ctx);
   }
+
+  private drawShocks() {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const s of this.shocks) {
+      const k = s.life / s.maxLife;
+      const r = (10 + s.maxR * this.ease(k)) * this.cam.zoom;
+      const p = this.worldToScreen(s.x, s.y);
+      ctx.strokeStyle = `hsla(${s.hue}, 90%, 72%, ${(1 - k) * 0.5})`;
+      ctx.lineWidth = Math.max(1, (1 - k) * 3) * this.cam.zoom;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (const sp of this.sparks) {
+      const k = 1 - sp.life / sp.maxLife;
+      const p = this.worldToScreen(sp.x, sp.y);
+      const r = sp.size * this.cam.zoom * (0.6 + k);
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+      g.addColorStop(0, `hsla(${sp.hue}, 90%, 72%, ${0.7 * k})`);
+      g.addColorStop(1, `hsla(${sp.hue}, 90%, 60%, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private ease(t: number) { return 1 - Math.pow(1 - t, 3); }
 
   private drawEdges(alphaMul: number) {
     const ctx = this.ctx;
@@ -376,9 +466,11 @@ export class GraphScene {
         const b = this.worldToScreen(cvn.x, cvn.y);
         const hue = sim.timelines[child.timelineId]?.hue ?? 152;
         const midx = (a.x + b.x) / 2;
-        const alpha = rev * child.confidence * 0.5 * alphaMul;
-        ctx.strokeStyle = `hsla(${hue}, 80%, 62%, ${alpha})`;
-        ctx.lineWidth = Math.max(0.6, (0.8 + child.weight * 1.8) * this.cam.zoom);
+        // The path the story actually travelled glows brighter — the life you lived.
+        const onPath = this.pathSet.has(id) && this.pathSet.has(cid);
+        const alpha = rev * child.confidence * (onPath ? 0.95 : 0.5) * alphaMul;
+        ctx.strokeStyle = `hsla(${hue}, ${onPath ? 90 : 80}%, ${onPath ? 70 : 62}%, ${alpha})`;
+        ctx.lineWidth = Math.max(0.6, (0.8 + child.weight * 1.8) * (onPath ? 1.7 : 1) * this.cam.zoom);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.bezierCurveTo(midx, a.y, midx, b.y, b.x, b.y);

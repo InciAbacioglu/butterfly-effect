@@ -1,9 +1,9 @@
-import type { Influence } from "./types";
+import type { Influence, LStr } from "./types";
 
 export type Locale = "en" | "tr";
+export type { LStr };
 
 // A localized string: same meaning, two languages.
-export interface LStr { en: string; tr: string; }
 const L = (en: string, tr: string): LStr => ({ en, tr });
 export const resolve = (s: LStr, locale: Locale): string => s[locale];
 
@@ -498,17 +498,23 @@ const DETAIL: Record<DetailBucket, LStr[]> = {
   ],
 };
 
-export function narrativeDetail(
-  valence: number, influence: Influence, depth: number, rand1: number, rand2: number, locale: Locale,
-): string {
+// Choose which contextual sentence to append — as a language-independent ref, so
+// it can be resolved in either language later.
+export function pickDetailRef(
+  valence: number, influence: Influence, depth: number, rand1: number, rand2: number,
+): [string, number] {
   let bucket: DetailBucket;
   if (depth >= 6 && rand1 < 0.4) bucket = "echo";
   else if (influence === "high" && valence >= 0.3) bucket = "pivot";
   else if (valence <= -0.2) bucket = "hard";
   else if (valence >= 0.3) bucket = "bright";
   else bucket = "quiet";
-  const pool = DETAIL[bucket];
-  return resolve(pool[Math.floor(rand2 * pool.length)], locale);
+  return [bucket, Math.floor(rand2 * DETAIL[bucket].length)];
+}
+
+export function resolveDetail(ref: [string, number], locale: Locale): string {
+  const pool = DETAIL[ref[0] as DetailBucket];
+  return resolve(pool[ref[1]] ?? pool[0], locale);
 }
 
 // Endings. The story is finite, but where it lands should never feel the same

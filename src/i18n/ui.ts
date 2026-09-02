@@ -30,6 +30,10 @@ export interface UIStrings {
     startHint: string; collapse: string; expand: string;
     readStory: string; theEnd: string; endingTag: string; restart: string; endHint: string;
   };
+  card: {
+    button: string; heading: string; beganWith: string; landsAt: string;
+    download: string; copyLink: string;
+  };
   whatif: { heading: string; sub: string; instead: string; placeholder: string; cancel: string; branch: string };
   final: { beats: string[]; again: string };
   toast: { copied: string; copyManual: string };
@@ -91,6 +95,11 @@ export const STRINGS: Record<Locale, UIStrings> = {
       collapse: "Hide story", expand: "Story",
       readStory: "Read as a story", theEnd: "The end", endingTag: "an ending",
       restart: "New story", endHint: "This is where it settles. Read it back, or branch a what-if.",
+    },
+    card: {
+      button: "Share card", heading: "Your story, as a card",
+      beganWith: "It began with", landsAt: "Where it lands",
+      download: "Download image", copyLink: "Copy link",
     },
     whatif: {
       heading: "What if it went another way?",
@@ -157,6 +166,11 @@ export const STRINGS: Record<Locale, UIStrings> = {
       collapse: "Hikâyeyi gizle", expand: "Hikâye",
       readStory: "Hikâyeyi oku", theEnd: "Son", endingTag: "bir son",
       restart: "Yeni hikâye", endHint: "İşte burada duruluyor. Baştan oku ya da bir 'ya olsaydı' aç.",
+    },
+    card: {
+      button: "Kart oluştur", heading: "Hikâyen, kart olarak",
+      beganWith: "Şununla başladı", landsAt: "Vardığı yer",
+      download: "Görseli indir", copyLink: "Bağlantıyı kopyala",
     },
     whatif: {
       heading: "Ya başka türlü olsaydı?",

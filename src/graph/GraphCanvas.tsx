@@ -15,6 +15,9 @@ interface Props {
   focusNodeId: string | null;
   focusSignal: number;
   hereLabel: string;
+  pulseNodeId: string | null;
+  pulseStrength: number;
+  pulseSignal: number;
   sceneRef?: (scene: GraphScene | null) => void;
 }
 
@@ -57,6 +60,10 @@ export default function GraphCanvas(props: Props) {
     if (props.focusSignal > 0) sceneRef.current?.focusOn(props.focusNodeId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.focusSignal]);
+  useEffect(() => {
+    if (props.pulseSignal > 0) sceneRef.current?.pulseAt(props.pulseNodeId, props.pulseStrength);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.pulseSignal]);
   useEffect(() => {
     if (sceneRef.current) sceneRef.current.hereLabel = props.hereLabel;
   }, [props.hereLabel]);

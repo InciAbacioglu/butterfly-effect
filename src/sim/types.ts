@@ -4,6 +4,26 @@
 export type NodeType = "root" | "decision" | "event" | "outcome";
 export type Influence = "low" | "medium" | "high";
 
+/** A localized string: same meaning, two languages. */
+export interface LStr { en: string; tr: string; }
+
+/**
+ * Language-independent source for a node's text, so the whole story can be
+ * re-translated in place when the user switches language — without regenerating
+ * or losing their path.
+ */
+export interface NodeSource {
+  kind: "template" | "root" | "fork";
+  title?: LStr;
+  descBase?: LStr;
+  assume?: LStr;
+  detail?: [string, number]; // [DetailBucket, index] into the narrative-detail pool
+  tf?: [number, number];     // [bucketIndex, choiceIndex] into the timeframe pool
+  terminal?: boolean;
+  rootWhen?: string;         // for the root node
+  forkTargetId?: string;     // for a fork's alt node (references the branch point)
+}
+
 export interface EventNode {
   id: string;
   title: string;
@@ -29,6 +49,10 @@ export interface EventNode {
   expandable: boolean;
   /** Marks the single node the user currently occupies. */
   current?: boolean;
+  /** Emotional tone of this chapter (-1 rough .. +1 bright); drives the arc. */
+  tone?: number;
+  /** Bilingual source, used to re-translate text on language switch. */
+  src?: NodeSource;
 }
 
 export interface Timeline {

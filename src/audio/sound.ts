@@ -93,11 +93,37 @@ function blip(freq: number, dur: number, type: OscillatorType, gain: number) {
   osc.stop(now + dur + 0.05);
 }
 
+// A soft wingbeat: a short filtered-noise swish plus a gentle tone.
+function wingbeat() {
+  if (!ctx || !master || !enabled) return;
+  const now = ctx.currentTime;
+  const dur = 0.26;
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1);
+  const src = ctx.createBufferSource();
+  src.buffer = buffer;
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(1400, now);
+  bp.frequency.exponentialRampToValueAtTime(500, now + dur);
+  bp.Q.value = 1.2;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(0.05, now + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  src.connect(bp).connect(g).connect(master);
+  src.start(now);
+  src.stop(now + dur + 0.02);
+  blip(659.25 + Math.random() * 60, 0.22, "sine", 0.035);
+}
+
 export const sfx = {
   node: () => blip(880 + Math.random() * 220, 0.18, "sine", 0.06),
   select: () => blip(523.25, 0.22, "triangle", 0.08),
+  wing: wingbeat,
   branch: () => { blip(659.25, 0.3, "sine", 0.05); setTimeout(() => blip(987.77, 0.3, "sine", 0.04), 70); },
-  fork: () => { blip(392, 0.4, "sine", 0.06); setTimeout(() => blip(587.33, 0.5, "triangle", 0.05), 90); },
+  fork: () => { wingbeat(); blip(392, 0.5, "sine", 0.06); setTimeout(() => blip(587.33, 0.6, "triangle", 0.05), 110); },
   rewind: () => blip(300, 0.5, "sine", 0.05),
-  swell: () => { blip(174.61, 1.4, "sine", 0.05); setTimeout(() => blip(261.63, 1.6, "sine", 0.04), 120); },
+  swell: () => { blip(174.61, 1.4, "sine", 0.05); setTimeout(() => blip(261.63, 1.6, "sine", 0.04), 120); setTimeout(() => blip(392, 1.4, "sine", 0.03), 240); },
 };
