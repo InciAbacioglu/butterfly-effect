@@ -208,13 +208,24 @@ function growChildren(sim: Simulation, node: EventNode, domain: Domain): string[
     return newIds;
   }
 
-  // A handful of next steps — more options to pick from.
+  // A handful of next steps. Kept to ~3 from a wide pool so different nodes show
+  // genuinely different options rather than the same full set.
   let count = 3;
-  if (rng() < 0.4 + importance * 0.05 + node.weight * 0.15) count = 4;
+  if (rng() < 0.2 + importance * 0.04) count = 4;
   if (isRoot) count = Math.max(count, 3);
 
-  const withinArc = node.depth < domain.stages.length;
-  const basePool = withinArc ? domain.stages[node.depth].templates : CONTINUATION;
+  // Draw from a wide pool — the current stage plus the next (and, deeper in,
+  // the continuation pool) — so different nodes at the same depth show
+  // genuinely different sets of options instead of the same few.
+  const si = node.depth;
+  let basePool: Template[];
+  if (si < domain.stages.length) {
+    const here = domain.stages[si].templates;
+    const next = si + 1 < domain.stages.length ? domain.stages[si + 1].templates : CONTINUATION;
+    basePool = [...here, ...next];
+  } else {
+    basePool = CONTINUATION;
+  }
   count = Math.min(count, basePool.length);
   const childType: NodeType = node.depth === 0 ? "decision" : "event";
   for (const tpl of pickDistinct(basePool, count)) {
