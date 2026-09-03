@@ -2,8 +2,8 @@ import type {
   DecisionInput, EventNode, FutureSample, NodeType, Simulation, Timeline,
 } from "./types";
 import {
-  CONTINUATION, ENDINGS, detectDomain, fillPlaceholders, pickCity, pickDetailRef,
-  pickForwardRef, resolve, resolveDetail, type Domain, type Locale, type Template,
+  CONTINUATION, ENDINGS, detectDomain, fillPlaceholders, pickCity, resolve,
+  type Domain, type Locale, type Template,
 } from "./knowledge";
 import {
   hashString, makeRng, pickWeighted, range, shuffle, type Rng,
@@ -67,11 +67,7 @@ function applyNodeText(node: EventNode, sim: Simulation) {
     return; // title is the user's alteration text
   }
   node.title = fillPlaceholders(resolve(src.title!, loc), subj, city);
-  const base = fillPlaceholders(resolve(src.descBase!, loc), subj, city);
-  const extra = src.details?.length
-    ? " " + src.details.map((d) => resolveDetail(d, loc)).join(" ")
-    : "";
-  node.description = src.terminal ? base : base + extra;
+  node.description = fillPlaceholders(resolve(src.descBase!, loc), subj, city);
   if (src.tf) node.timeframe = resolveTf(src.tf, loc);
   node.assumption = src.assume ? resolve(src.assume, loc) : undefined;
 }
@@ -101,13 +97,6 @@ function templateToNode(
   // Confidence fades with depth — deeper futures are more speculative.
   const confidence = Math.max(0.12, 1 - opts.depth * 0.14 - (opts.faint ? 0.25 : 0)) * range(rng, 0.92, 1.05);
   const tf = tfRef(opts.depth, rng);
-  // Endings carry their own full prose; other chapters get a contextual tone
-  // sentence plus (usually) a forward-looking beat, so each reads as a paragraph.
-  let details: [string, number][] | undefined;
-  if (!opts.terminal) {
-    details = [pickDetailRef(tpl.valence, tpl.influence, opts.depth, rng(), rng())];
-    if (rng() < 0.8) details.push(pickForwardRef(rng()));
-  }
 
   const node: EventNode = {
     id,
@@ -128,7 +117,7 @@ function templateToNode(
     tone: tpl.valence,
     src: {
       kind: "template", title: tpl.title, descBase: tpl.desc,
-      assume: tpl.assumption, details, tf, terminal: !!opts.terminal,
+      assume: tpl.assumption, tf, terminal: !!opts.terminal,
     },
   };
   applyNodeText(node, sim);
@@ -219,10 +208,10 @@ function growChildren(sim: Simulation, node: EventNode, domain: Domain): string[
     return newIds;
   }
 
-  // A clear handful of next steps.
-  let count = 2;
-  if (rng() < 0.3 + importance * 0.05 + node.weight * 0.15) count = 3;
-  if (isRoot && importance >= 4) count = 3;
+  // A handful of next steps — more options to pick from.
+  let count = 3;
+  if (rng() < 0.4 + importance * 0.05 + node.weight * 0.15) count = 4;
+  if (isRoot) count = Math.max(count, 3);
 
   const withinArc = node.depth < domain.stages.length;
   const basePool = withinArc ? domain.stages[node.depth].templates : CONTINUATION;
