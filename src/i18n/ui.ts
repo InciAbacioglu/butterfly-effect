@@ -35,7 +35,10 @@ export interface UIStrings {
     download: string; copyLink: string;
   };
   whatif: { heading: string; sub: string; instead: string; placeholder: string; cancel: string; branch: string };
-  final: { beats: string[]; again: string };
+  final: {
+    beats: string[]; again: string;
+    reflect: { opening: string; arrived: string; notTaken: string; close: string };
+  };
   toast: { copied: string; copyManual: string };
 }
 
@@ -107,7 +110,16 @@ export const STRINGS: Record<Locale, UIStrings> = {
       instead: "Instead…", placeholder: "e.g. \"I stayed home\" · \"I never replied\"",
       cancel: "Cancel", branch: "Branch reality →",
     },
-    final: { beats: ["You could have taken another path.", "But you are here.", "And one small decision can change everything."], again: "Explore again" },
+    final: {
+      beats: ["You could have taken another path.", "But you are here.", "And one small decision can change everything."],
+      again: "Explore again",
+      reflect: {
+        opening: "It all began with one small decision: “{decision}.”",
+        arrived: "{n} choices later, here's where you stand: “{ending}.”",
+        notTaken: "Somewhere, the you who chose “{alt}” is living a life you'll never see.",
+        close: "Change one small thing, and everything downstream is different.",
+      },
+    },
     toast: { copied: "Shareable link copied", copyManual: "Copy this URL from the address bar" },
   },
 
@@ -178,7 +190,16 @@ export const STRINGS: Record<Locale, UIStrings> = {
       instead: "Onun yerine…", placeholder: "örn. \"evde kaldım\" · \"hiç cevap vermedim\"",
       cancel: "Vazgeç", branch: "Gerçekliği ayır →",
     },
-    final: { beats: ["Başka bir yol seçebilirdin.", "Ama buradasın.", "Ve küçük bir karar her şeyi değiştirebilir."], again: "Yeniden keşfet" },
+    final: {
+      beats: ["Başka bir yol seçebilirdin.", "Ama buradasın.", "Ve küçük bir karar her şeyi değiştirebilir."],
+      again: "Yeniden keşfet",
+      reflect: {
+        opening: "Her şey küçük bir kararla başladı: “{decision}.”",
+        arrived: "{n} seçim sonra, işte durduğun yer: “{ending}.”",
+        notTaken: "Bir yerde, “{alt}” diyen halin, hiç göremeyeceğin bir hayatı yaşıyor.",
+        close: "Küçük bir şeyi değiştir, gerisi bambaşka olur.",
+      },
+    },
     toast: { copied: "Paylaşılabilir bağlantı kopyalandı", copyManual: "Bu adresi tarayıcı çubuğundan kopyala" },
   },
 };

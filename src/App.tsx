@@ -366,7 +366,7 @@ export default function App() {
       <AnimatePresence>
         {phase === "final" && (
           <motion.div key="final" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 1 }}>
-            <FinalMoment onAgain={() => setPhase("graph")} />
+            <FinalMoment sim={sim} currentId={currentId} onAgain={() => setPhase("graph")} />
           </motion.div>
         )}
       </AnimatePresence>
