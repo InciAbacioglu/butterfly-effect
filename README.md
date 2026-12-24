@@ -20,6 +20,8 @@ auto-detects your browser and remembers your choice), and the shared URL carries
 the language too. Every node reads on a legible pill so you can actually choose
 which path to explore.
 
+![A story unfolding from one decision](docs/story.png)
+
 ## Run it
 
 ```bash
@@ -58,7 +60,7 @@ npm run build    # production build to dist/
    re-translates in place, path and position preserved.
 9. **Keyboard & motion** — pick choices with number keys, Backspace to step back,
    R to read, S to share; honours `prefers-reduced-motion`.
-6. **Share** — the whole universe is encoded in the URL and rebuilds deterministically.
+10. **Reproducible links** — the whole universe is encoded in the URL and rebuilds deterministically.
 
 ## Architecture
 
@@ -97,7 +99,7 @@ a shared link reproduce exactly what the sender saw.
 relocation, connection, health, creative, + a generic fallback) as *ordered
 stages*. A node draws its children from the **next** stage's pool, so chains read
 as cause → effect → effect (learn → practise → understand → join a community →
-meet people → travel) rather than random noise. Faint "didn't continue" and rarer
+meet people → travel) rather than random noise.
 When a domain's five-stage arc is exhausted, generation flows into a shared
 `CONTINUATION` pool of "life goes on" chapters, and from depth six onward an
 `ENDINGS` pool can conclude the story — its probability rising with depth and
